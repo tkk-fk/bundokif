@@ -80,10 +80,29 @@ button{font-family:inherit;color:inherit;touch-action:manipulation;cursor:pointe
 #progress{font-size:20px;color:var(--sub);font-weight:700}
 #stage{
   flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:clamp(8px,2vh,20px);padding:6px 2vw 20px;cursor:pointer;
+  gap:clamp(8px,2vh,20px);padding:6px 2vw 6px;
 }
 #pro{flex:none;width:100%;max-width:1200px;height:auto;
-  max-height:calc(100vh - 200px);max-height:calc(100dvh - 200px);display:block}
+  max-height:calc(100vh - 290px);max-height:calc(100dvh - 290px);display:block}
+/* こたえ・つぎへ ボタン */
+#quiz footer{
+  display:flex;justify-content:center;gap:clamp(14px,4vw,40px);
+  padding:6px 14px;padding-bottom:max(14px,env(safe-area-inset-bottom));
+}
+.big-btn{
+  min-width:clamp(140px,26vw,220px);min-height:68px;padding:8px 20px;
+  font-size:clamp(24px,4.5vw,32px);font-weight:700;letter-spacing:.08em;
+  border-radius:18px;
+}
+#actBtn{min-width:clamp(200px,34vw,280px);background:#fff;color:var(--red);border:3px solid var(--red);box-shadow:0 4px 0 #b8362d}
+#actBtn:active{transform:translateY(3px);box-shadow:0 1px 0 #b8362d}
+#actBtn.next{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 4px 0 #2b5fa8}
+#actBtn.next:active{transform:translateY(3px);box-shadow:0 1px 0 #2b5fa8}
+@media (max-height:500px){
+  #pro{max-height:calc(100dvh - 210px)}
+  #quiz footer{padding-top:2px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .big-btn{min-height:48px;font-size:22px}
+}
 #answer{
   min-height:1.2em;text-align:center;line-height:1.2;
   font-size:clamp(40px,min(9vw,11vh),84px);font-weight:700;color:var(--red);
@@ -133,7 +152,7 @@ button{font-family:inherit;color:inherit;touch-action:manipulation;cursor:pointe
       <button class="small-btn" id="zoomBtn" aria-pressed="false" aria-label="かくだい">🔍</button>
     </div>
   </header>
-  <div id="stage" role="button" aria-label="タップで こたえ／つぎへ">
+  <div id="stage">
     <svg id="pro" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <g id="body"></g>
       <g id="angle"></g>
@@ -142,6 +161,9 @@ button{font-family:inherit;color:inherit;touch-action:manipulation;cursor:pointe
     </svg>
     <div id="answer"></div>
   </div>
+  <footer>
+    <button class="big-btn" id="actBtn">こたえ</button>
+  </footer>
 </section>
 
 <section id="end" class="screen">
@@ -323,6 +345,8 @@ function renderQuestion(){
   $('answer').textContent = q.deg + '°';
   $('answer').classList.remove('show');
   state.shown = false;
+  $('actBtn').textContent = 'こたえ';
+  $('actBtn').classList.remove('next');
   $('progress').textContent = (state.idx + 1) + ' / ' + state.qs.length;
   applyZoom();
 }
@@ -335,13 +359,26 @@ function startQuiz(){
   renderQuestion();
 }
 
-function advance(){
+// こたえを みせる（画面タップでは 進まない：指で目もりを数えるため）
+function showAnswer(){
+  if (!$('quiz').classList.contains('active') || state.shown) return;
+  $('answer').classList.add('show');
+  $('ansLine').setAttribute('visibility', 'visible');
+  // ボタンを「つぎへ」（最後の問題は「おわる」）に かえる
+  $('actBtn').textContent = state.idx < state.qs.length - 1 ? 'つぎへ' : 'おわる';
+  $('actBtn').classList.add('next');
+  state.shown = true;
+}
+
+// 1つのボタンで こたえ → つぎへ
+function act(){
+  if (!state.shown) showAnswer(); else nextQuestion();
+}
+
+// つぎの問題へ（最後なら おしまい）
+function nextQuestion(){
   if (!$('quiz').classList.contains('active')) return;
-  if (!state.shown){
-    $('answer').classList.add('show');
-    $('ansLine').setAttribute('visibility', 'visible');
-    state.shown = true;
-  } else if (state.idx < state.qs.length - 1){
+  if (state.idx < state.qs.length - 1){
     state.idx++;
     state.zoom = false;   // つぎの問題は 全体が見える状態から
     renderQuestion();
@@ -361,7 +398,7 @@ function bindSeg(id, key, conv){
 bindSeg('modeSeg', 'mode', v => v);
 bindSeg('countSeg', 'count', v => parseInt(v, 10));
 $('startBtn').addEventListener('click', startQuiz);
-$('stage').addEventListener('click', advance);
+$('actBtn').addEventListener('click', act);
 $('backBtn').addEventListener('click', () => show('setup'));
 $('zoomBtn').addEventListener('click', () => { state.zoom = !state.zoom; applyZoom(); });
 $('againBtn').addEventListener('click', startQuiz);
@@ -370,7 +407,8 @@ document.addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('button')) return;  // ボタン本来の操作をじゃましない
   if (e.repeat) return;                                         // 長押しで どんどん進まない
   if ((e.key === ' ' || e.key === 'Enter') && $('quiz').classList.contains('active')){
-    e.preventDefault(); advance();
+    e.preventDefault();
+    act();
   }
 });
 // iOS のピンチズーム抑制
